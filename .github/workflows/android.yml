@@ -1,0 +1,59 @@
+name: ASX Android Test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Emulator Tools
+        run: |
+          sdkmanager "platform-tools" "platforms;android-35" "system-images;android-35;google_apis;x86_64" "emulator"
+
+      - name: Create Android Emulator
+        run: |
+          echo "no" | avdmanager create avd \
+            -n ASX_Device \
+            -k "system-images;android-35;google_apis;x86_64" \
+            --device pixel_2
+
+      - name: Start Emulator
+        run: |
+          emulator -avd ASX_Device -no-window -no-audio -no-boot-anim &
+          adb wait-for-device
+          adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
+
+      - name: Install ASX APK
+        run: |
+          adb install "ASX GUILD GLORY V1_1.6.apk"
+
+      - name: Check Installation
+        run: |
+          adb shell pm list packages -3
+
+      - name: Save APK test result
+        if: always()
+        run: |
+          adb logcat -d > asx-log.txt
+
+      - name: Upload Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: asx-android-logs
+          path: asx-log.txt
